@@ -8,10 +8,10 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/mangenotwork/extras/common/logger"
+	"github.com/mangenotwork/extras/common/sysutil"
 	"github.com/mangenotwork/extras/common/utils"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
@@ -91,7 +91,7 @@ func (m *Server) Run() {
 	go func() {
 		err := m.Server.Serve(m.Listener)
 		if err != nil {
-			logger.Error("[RPC] failed to listen:%v", err)
+			logger.Errorf("[RPC] failed to listen:%v", err)
 		}
 	}()
 
@@ -128,17 +128,12 @@ func (m *Server) register() {
 	}
 
 	ch := make(chan os.Signal, 1)
-	signal.Notify(ch, syscall.SIGTERM, syscall.SIGINT, syscall.SIGKILL, syscall.SIGHUP, syscall.SIGQUIT)
+	signal.Notify(ch, sysutil.ExitSignals()...)
 	go func() {
 		s := <-ch
 		// 接收到进程退出信号量,解除租约
 		_=etcdConn.UnRegister(key)
-		if i, ok := s.(syscall.Signal); ok {
-			os.Exit(int(i))
-		} else {
-			os.Exit(0)
-		}
-
+		os.Exit(sysutil.ExitCode(s))
 	}()
 }
 
@@ -186,13 +181,13 @@ type wrappedStream struct {
 
 // RecvMsg
 func (w *wrappedStream) RecvMsg(m interface{}) error {
-	logger.Info("Receive a message (Type: %T) at %s", m, time.Now().Format(time.RFC3339))
+	logger.Infof("Receive a message (Type: %T) at %s", m, time.Now().Format(time.RFC3339))
 	return w.ServerStream.RecvMsg(m)
 }
 
 // SendMsg
 func (w *wrappedStream) SendMsg(m interface{}) error {
-	logger.Info("Send a message (Type: %T) at %v", m, time.Now().Format(time.RFC3339))
+	logger.Infof("Send a message (Type: %T) at %v", m, time.Now().Format(time.RFC3339))
 	return w.ServerStream.SendMsg(m)
 }
 
@@ -212,7 +207,7 @@ func streamInterceptor(srv interface{}, ss grpc.ServerStream, info *grpc.StreamS
 	}
 	err := handler(srv, newWrappedStream(ss))
 	if err != nil {
-		logger.Error("RPC failed with error %v", err)
+		logger.Errorf("RPC failed with error %v", err)
 	}
 	return err
 }

@@ -1,0 +1,12 @@
+# Gateway —— compose 网络内的配置
+app:
+  name: Gateway
+  runType: docker
+
+httpServer:
+  open: true
+  prod: 8181
+
+logCentre:
+  host: logcentre
+  prod: 22223

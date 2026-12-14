@@ -1,0 +1,14 @@
+# LogCentre —— 日志收集中心自己的配置
+# 它是日志汇聚点，不再配置 logCentre 段（否则会自己给自己发日志）。
+# logs/ 与 data.db 都写在 /app（compose 用 named volume 持久化）。
+app:
+  name: LogCentre
+  runType: docker
+
+httpServer:
+  open: true
+  prod: 22222
+
+udpServer:
+  open: true
+  prod: 22223

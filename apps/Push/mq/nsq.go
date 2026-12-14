@@ -57,7 +57,7 @@ func (m *MQNsqService) Consumer(topic string, ch chan []byte, f func(b []byte)) 
 		}
 	}()
 
-	logger.Info("[NSQ] ServerID:%v => %v started", "mange-push", topic)
+	logger.Infof("[NSQ] ServerID:%v => %v started", "mange-push", topic)
 }
 
 type messageHandler struct {

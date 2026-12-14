@@ -8,11 +8,11 @@ import (
 	"os"
 	"runtime"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/mangenotwork/extras/common/conf"
 	"github.com/mangenotwork/extras/common/logger"
+	"github.com/mangenotwork/extras/common/sysutil"
 	"github.com/mangenotwork/extras/common/utils"
 	"golang.org/x/net/netutil"
 )
@@ -35,31 +35,24 @@ func HttpServer(router *http.ServeMux){
 	server.SetKeepAlivesEnabled(true)
 	l, err := net.Listen("tcp", server.Addr)
 	if err != nil {
-		logger.Panic("Listen Err : %v", err)
+		logger.Panicf("Listen Err : %v", err)
 		return
 	}
 	defer l.Close()
 
 	// 开启最高连接数， 注意: linux/uinx有效果， win无效
-	var rLimit syscall.Rlimit
-	err = syscall.Getrlimit(syscall.RLIMIT_NOFILE, &rLimit)
+	curLimit, maxLimit, err := sysutil.OpenFileLimit()
 	if err != nil {
 		logger.Error(err)
 		return
 	}
-	logger.Info("rLimit.Cur = ", rLimit.Cur)
-	logger.Info("rLimit.Max = ", rLimit.Max)
-	rLimit.Cur = rLimit.Max
-	err = syscall.Setrlimit(syscall.RLIMIT_NOFILE, &rLimit)
-	if err != nil {
-		logger.Error(err)
-		return
-	}
+	logger.Info("rLimit.Cur = ", curLimit)
+	logger.Info("rLimit.Max = ", maxLimit)
 
 	logger.Info("Starting http server port -> ", conf.Arg.HttpServer.Prod)
 	// 对连接数的保护， 设置为最高连接数是 本机的最高连接数
 	// https://github.com/golang/net/blob/master/netutil/listen.go
-	l = netutil.LimitListener(l, int(rLimit.Max)*10)
+	l = netutil.LimitListener(l, int(maxLimit)*10)
 	err = server.Serve(l)
 	if err != nil {
 		logger.Panic("ListenAndServe err : ", err)
@@ -120,31 +113,24 @@ func (engine *Engine) Run() {
 		server.SetKeepAlivesEnabled(true)
 		l, err := net.Listen("tcp", server.Addr)
 		if err != nil {
-			logger.Panic("Listen Err : %v", err)
+			logger.Panicf("Listen Err : %v", err)
 			return
 		}
 		defer l.Close()
 
 		// 开启最高连接数， 注意: linux/uinx有效果， win无效
-		var rLimit syscall.Rlimit
-		err = syscall.Getrlimit(syscall.RLIMIT_NOFILE, &rLimit)
+		curLimit, maxLimit, err := sysutil.OpenFileLimit()
 		if err != nil {
 			logger.Error(err)
 			return
 		}
-		logger.Info("rLimit.Cur = ", rLimit.Cur)
-		logger.Info("rLimit.Max = ", rLimit.Max)
-		rLimit.Cur = rLimit.Max
-		err = syscall.Setrlimit(syscall.RLIMIT_NOFILE, &rLimit)
-		if err != nil {
-			logger.Error(err)
-			return
-		}
+		logger.Info("rLimit.Cur = ", curLimit)
+		logger.Info("rLimit.Max = ", maxLimit)
 
 		logger.Info("Starting http server port -> ", conf.Arg.HttpServer.Prod)
 		// 对连接数的保护， 设置为最高连接数是 本机的最高连接数
 		// https://github.com/golang/net/blob/master/netutil/listen.go
-		l = netutil.LimitListener(l, int(rLimit.Max)*10)
+		l = netutil.LimitListener(l, int(maxLimit)*10)
 		err = server.Serve(l)
 		if err != nil {
 			logger.Panic("ListenAndServe err : ", err)

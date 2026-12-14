@@ -79,7 +79,7 @@ func ReqLimit(ipv *IpVisitor, nextHeader http.Handler) http.Handler {
 			}
 		}
 		nextHeader.ServeHTTP(w, r)
-		logger.Info("[%s] %s %s %v", ip, r.Method, r.URL.Path, time.Since(start))
+		logger.Infof("[%s] %s %s %v", ip, r.Method, r.URL.Path, time.Since(start))
 	})
 }
 

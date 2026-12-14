@@ -1,0 +1,31 @@
+# IM-Conn —— compose 网络内的配置
+# IM-User 的 gRPC 地址既可用本文件无、也可用环境变量 IM_USER_GRPC_ADDR 覆盖；
+# compose 里设置为 im-user:29128。
+app:
+  name: IM-Conn
+  runType: docker
+
+httpServer:
+  open: true
+  prod: 29121
+
+grpcServer:
+  open: true
+  prod: 29122
+  log: true
+
+tcpServer:
+  open: true
+  prod: 29123
+
+udpServer:
+  open: true
+  prod: 29124
+
+logCentre:
+  host: logcentre
+  prod: 22223
+
+jwt:
+  secret: sada45614asd1f2as5asd
+  expire: 86400

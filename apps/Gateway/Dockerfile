@@ -1,32 +1,38 @@
-FROM alpine:latest
+# syntax=docker/dockerfile:1.7
+#
+# extras / gateway（HTTP 8181）
+#
+# 构建上下文必须是仓库根目录：
+#   docker build -f apps/Gateway/Dockerfile -t extras/gateway:0.4.19 .
 
-# app name
-ENV AppName=gateway
+FROM golang:1.25-alpine AS builder
+ARG TARGETOS=linux
+ARG TARGETARCH=amd64
+ENV CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH}
+WORKDIR /src
 
-# mkdir directory
-RUN mkdir -p /app/logs
+COPY common/go.mod common/go.sum ./common/
+COPY apps/Gateway/go.mod apps/Gateway/go.sum ./apps/Gateway/
+RUN cd apps/Gateway && go mod download
 
-# copy file to image
-COPY ${AppName} /app/
+COPY common/ ./common/
+COPY apps/Gateway/ ./apps/Gateway/
 
-# copy configs file to image
-COPY configs /app/configs
+WORKDIR /src/apps/Gateway
+RUN go build -trimpath -buildvcs=false -ldflags='-s -w -buildid=' -o /out/app .
 
-# add timezone
-RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.ustc.edu.cn/g' /etc/apk/repositories \
-        && apk --no-cache add ca-certificates tzdata\
-        && cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime \
-        && echo "Asia/Shanghai" > /etc/timezone \
-        && apk del tzdata
+RUN apk add --no-cache ca-certificates tzdata
+
+FROM scratch
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=builder /usr/share/zoneinfo /usr/share/zoneinfo
 
 WORKDIR /app
+COPY --from=builder /out/app /app/app
+COPY --chown=65532:65532 apps/Gateway/configs /app/configs
 
-# 日志挂载
-VOLUME /app/logs
-
-# port
+ENV TZ=Asia/Shanghai
+USER 65532:65532
+STOPSIGNAL SIGTERM
 EXPOSE 8181
-
-LABEL maintainer = "2912882908@qq.com"
-
-CMD ["sh","-c","./$AppName"]
+ENTRYPOINT ["/app/app"]

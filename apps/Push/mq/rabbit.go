@@ -47,7 +47,7 @@ func (m *MQRabbitService) Consumer(topic string, ch chan []byte, f func(b []byte
 		}
 	}(msg)
 
-	logger.Info("[Rabbit] %v started", topic)
+	logger.Infof("[Rabbit] %v started", topic)
 }
 
 type rabbitMQ struct {

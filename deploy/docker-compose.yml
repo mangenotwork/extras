@@ -1,0 +1,424 @@
+# ---------------------------------------------------------------------------
+# extras 一键部署编排（13 个服务端 + 基础设施 + 客户端 tools profile）
+#
+# 先构建镜像（见 deploy/README.md）：
+#   pwsh deploy/build.ps1 -Tag 0.4.19        # Windows
+#   ./deploy/build.sh 0.4.19                 # Linux / macOS
+#
+# 启动：
+#   docker compose -f deploy/docker-compose.yml up -d
+#   docker compose -f deploy/docker-compose.yml --profile tools run --rm im-test-tcp
+#
+# 说明：
+#   * 所有服务都按「镜像内 configs/app.yaml + 运行时挂载 deploy/configs/<app>/app.yaml 覆盖」工作；
+#   * 基础设施（redis/mysql/minio/nsq/mongo）都有 healthcheck，服务端用 depends_on 等待；
+#   * logcentre 是 scratch 不可用的写盘服务（最终阶段 alpine），没有可用 healthcheck，
+#     因此依赖它的服务用 condition: service_started。
+# ---------------------------------------------------------------------------
+name: extras
+
+x-app: &app-base
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  # ------------------------------------------------------------------ 基础设施
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: imtest
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 首次启动执行：创建 imtest / imtest2 两个库（表由各服务启动时自动迁移）
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -proot123 --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: mange
+      MINIO_ROOT_PASSWORD: Lm_123456
+      TZ: Asia/Shanghai
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      # 官方镜像带 curl；若你使用的 minio 版本没有 curl，可改为 `mc ready local` 或注释该段
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  nsqlookupd:
+    image: nsqio/nsq:latest
+    restart: unless-stopped
+    command: ["/nsqlookupd"]
+    healthcheck:
+      # nsq 官方镜像是 alpine 基础，自带 busybox wget
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:4161/ping || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  nsqd:
+    image: nsqio/nsq:latest
+    restart: unless-stopped
+    command:
+      - /nsqd
+      - --data-path=/data
+      - --lookupd-tcp-address=nsqlookupd:4160
+      - --broadcast-address=nsqd
+    depends_on:
+      nsqlookupd:
+        condition: service_healthy
+    volumes:
+      - nsqd-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:4151/ping || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  mongo:
+    image: mongo:6
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: root123
+      TZ: Asia/Shanghai
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - -u
+        - root
+        - -p
+        - root123
+        - --authenticationDatabase
+        - admin
+        - --eval
+        - db.adminCommand('ping')
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 20s
+
+  # ------------------------------------------------------------- 日志收集中心
+  logcentre:
+    <<: *app-base
+    image: extras/logcentre:${TAG:-0.4.19}
+    hostname: logcentre
+    ports:
+      - "22222:22222"
+      - "22223:22223/udp"
+    volumes:
+      # /app 属主为 65532：named volume 首次挂载时 Docker 会复制镜像内 /app 内容与属主，
+      # 因此 logs/ 与 data.db 都可写并持久化。
+      - logcentre-data:/app
+      - ./configs/logcentre/app.yaml:/app/configs/app.yaml:ro
+
+  # --------------------------------------------------------------- 业务服务端
+  blockword:
+    <<: *app-base
+    image: extras/blockword:${TAG:-0.4.19}
+    ports:
+      - "11231:11231"
+      - "11232:11232"
+    volumes:
+      - ./configs/blockword/app.yaml:/app/configs/app.yaml:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+      logcentre:
+        condition: service_started
+
+  shortlink:
+    <<: *app-base
+    image: extras/shortlink:${TAG:-0.4.19}
+    ports:
+      - "12333:12333"
+      - "12334:12334"
+    volumes:
+      - ./configs/shortlink/app.yaml:/app/configs/app.yaml:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+      logcentre:
+        condition: service_started
+
+  imghelper:
+    <<: *app-base
+    image: extras/imghelper:${TAG:-0.4.19}
+    ports:
+      - "12361:12361"
+      - "12362:12362"
+    volumes:
+      - ./configs/imghelper/app.yaml:/app/configs/app.yaml:ro
+    depends_on:
+      logcentre:
+        condition: service_started
+
+  wordhelper:
+    <<: *app-base
+    image: extras/wordhelper:${TAG:-0.4.19}
+    ports:
+      - "11251:11251"
+      - "11252:11252"
+    volumes:
+      - ./configs/wordhelper/app.yaml:/app/configs/app.yaml:ro
+    depends_on:
+      logcentre:
+        condition: service_started
+
+  servicetable:
+    <<: *app-base
+    image: extras/servicetable:${TAG:-0.4.19}
+    ports:
+      - "1281:1281"
+      - "1282:1282"
+    volumes:
+      # /app 属主 65532，named volume 首次挂载时复制镜像内 /app 内容与属主，
+      # log.data 落在 /app 下即可持久化。
+      - servicetable-data:/app
+      - ./configs/servicetable/app.yaml:/app/configs/app.yaml:ro
+    depends_on:
+      logcentre:
+        condition: service_started
+
+  im-conn:
+    <<: *app-base
+    image: extras/im-conn:${TAG:-0.4.19}
+    environment:
+      IM_USER_GRPC_ADDR: im-user:29128
+    ports:
+      - "29121:29121"
+      - "29122:29122"
+      - "29123:29123"
+      - "29124:29124/udp"
+    volumes:
+      - ./configs/im-conn/app.yaml:/app/configs/app.yaml:ro
+    depends_on:
+      im-user:
+        condition: service_started
+      logcentre:
+        condition: service_started
+
+  im-msg:
+    <<: *app-base
+    image: extras/im-msg:${TAG:-0.4.19}
+    ports:
+      - "29125:29125"
+      - "29126:29126"
+    volumes:
+      - ./configs/im-msg/app.yaml:/app/configs/app.yaml:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+      logcentre:
+        condition: service_started
+
+  im-user:
+    <<: *app-base
+    image: extras/im-user:${TAG:-0.4.19}
+    ports:
+      - "29127:29127"
+      - "29128:29128"
+    volumes:
+      - ./configs/im-user/app.yaml:/app/configs/app.yaml:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+      logcentre:
+        condition: service_started
+
+  gateway:
+    <<: *app-base
+    image: extras/gateway:${TAG:-0.4.19}
+    ports:
+      - "8181:8181"
+    volumes:
+      - ./configs/gateway/app.yaml:/app/configs/app.yaml:ro
+    depends_on:
+      logcentre:
+        condition: service_started
+
+  minio-client:
+    <<: *app-base
+    image: extras/minio-client:${TAG:-0.4.19}
+    ports:
+      - "8282:8282"
+    volumes:
+      - ./configs/minio-client/app.yaml:/app/configs/app.yaml:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+      logcentre:
+        condition: service_started
+
+  proxy-helper:
+    <<: *app-base
+    image: extras/proxy-helper:${TAG:-0.4.19}
+    ports:
+      - "8111:8111"
+    volumes:
+      - ./configs/proxy-helper/app.yaml:/app/configs/app.yaml:ro
+    depends_on:
+      logcentre:
+        condition: service_started
+
+  push:
+    <<: *app-base
+    image: extras/push:${TAG:-0.4.19}
+    ports:
+      - "1241:1241"
+      - "1242:1242"
+      - "1243:1243"
+      - "1244:1244/udp"
+    volumes:
+      - ./configs/push/app.yaml:/app/configs/app.yaml:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+      nsqd:
+        condition: service_healthy
+      nsqlookupd:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      logcentre:
+        condition: service_started
+
+  # ------------------------------------------------- 客户端/工具（tools profile）
+  # 只有显式 `--profile tools` 才会启动；适合做连通性验证或手工联调。
+  grpcclient:
+    <<: *app-base
+    profiles: ["tools"]
+    image: extras/grpcclient:${TAG:-0.4.19}
+    environment:
+      BLOCKWORD_GRPC_ADDR: blockword:11232
+      WORDHELPER_GRPC_ADDR: wordhelper:11252
+    depends_on:
+      blockword:
+        condition: service_started
+      wordhelper:
+        condition: service_started
+
+  pushclient-tcp:
+    <<: *app-base
+    profiles: ["tools"]
+    image: extras/pushclient-tcp:${TAG:-0.4.19}
+    environment:
+      PUSH_TCP_ADDR: push:1243
+    depends_on:
+      push:
+        condition: service_started
+
+  pushclient-udp:
+    <<: *app-base
+    profiles: ["tools"]
+    image: extras/pushclient-udp:${TAG:-0.4.19}
+    environment:
+      # 客户端代码已同时支持 IP 与域名（域名走 net.LookupHost 兜底），compose 网络内直接用 push 主机名
+      PUSH_UDP_HOST: ${PUSH_UDP_HOST:-push}
+      PUSH_UDP_PORT: "1244"
+    depends_on:
+      push:
+        condition: service_started
+
+  pushclient-ws:
+    <<: *app-base
+    profiles: ["tools"]
+    image: extras/pushclient-ws:${TAG:-0.4.19}
+    environment:
+      PUSH_WS_URL: ws://push:1241
+    depends_on:
+      push:
+        condition: service_started
+
+  im-test-tcp:
+    <<: *app-base
+    profiles: ["tools"]
+    image: extras/im-test-tcp:${TAG:-0.4.19}
+    environment:
+      IM_TCP_ADDR: im-conn:29123
+    depends_on:
+      im-conn:
+        condition: service_started
+
+  im-test-udp:
+    <<: *app-base
+    profiles: ["tools"]
+    image: extras/im-test-udp:${TAG:-0.4.19}
+    environment:
+      IM_UDP_HOST: im-conn
+      IM_UDP_PORT: "29124"
+    depends_on:
+      im-conn:
+        condition: service_started
+
+  im-test-ws:
+    <<: *app-base
+    profiles: ["tools"]
+    image: extras/im-test-ws:${TAG:-0.4.19}
+    environment:
+      IM_LOGIN_URL: http://im-user:29127/login
+      IM_WS_URL: ws://im-conn:29121
+    depends_on:
+      im-conn:
+        condition: service_started
+      im-user:
+        condition: service_started
+
+  servicetable-client:
+    <<: *app-base
+    profiles: ["tools"]
+    image: extras/servicetable-client:${TAG:-0.4.19}
+    depends_on:
+      servicetable:
+        condition: service_started
+
+volumes:
+  redis-data:
+  mysql-data:
+  minio-data:
+  nsqd-data:
+  mongo-data:
+  logcentre-data:
+  servicetable-data:

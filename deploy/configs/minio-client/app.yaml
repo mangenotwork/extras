@@ -1,0 +1,18 @@
+# MinioClient —— compose 网络内的配置
+# minio.host 是 "主机:端口"（minio-go v6 的 endpoint，不带 http://）。
+app:
+  name: MinioClient
+  runType: docker
+
+httpServer:
+  open: true
+  prod: 8282
+
+minio:
+  host: "minio:9000"
+  access: mange
+  secret: Lm_123456
+
+logCentre:
+  host: logcentre
+  prod: 22223

@@ -1,0 +1,34 @@
+# IM-User —— compose 网络内的配置
+# mysql.host 是 "主机:端口"（common/conn 里拼成 tcp(host)/db 的 DSN）。
+app:
+  name: IM-User
+  runType: docker
+
+httpServer:
+  open: true
+  prod: 29127
+
+grpcServer:
+  open: true
+  prod: 29128
+  log: true
+
+mysql:
+  -
+    dbname: imtest
+    user: root
+    password: root123
+    host: mysql:3306
+  -
+    dbname: imtest2
+    user: root
+    password: root123
+    host: mysql:3306
+
+jwt:
+  secret: sada45614asd1f2as5asd
+  expire: 86400
+
+logCentre:
+  host: logcentre
+  prod: 22223

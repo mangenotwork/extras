@@ -16,7 +16,7 @@ import (
 )
 
 func Hello(w http.ResponseWriter, r *http.Request) {
-	logger.Info("Received request %s %s %s\n", r.Method, r.Host, r.RemoteAddr)
+	logger.Infof("Received request %s %s %s\n", r.Method, r.Host, r.RemoteAddr)
 	logger.Info(r.URL)
 	logger.Info(r.URL.Path,  r.URL.User, r.URL.Query())
 	// 获取短链接

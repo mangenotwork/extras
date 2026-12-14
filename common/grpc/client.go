@@ -132,13 +132,13 @@ type wrappedStreamClient struct {
 
 // RecvMsg
 func (w *wrappedStreamClient) RecvMsg(m interface{}) error {
-	logger.Info("Receive a message (Type: %T) at %v", m, time.Now().Format(time.RFC3339))
+	logger.Infof("Receive a message (Type: %T) at %v", m, time.Now().Format(time.RFC3339))
 	return w.ClientStream.RecvMsg(m)
 }
 
 // SendMsg
 func (w *wrappedStreamClient) SendMsg(m interface{}) error {
-	logger.Info("Send a message (Type: %T) at %v", m, time.Now().Format(time.RFC3339))
+	logger.Infof("Send a message (Type: %T) at %v", m, time.Now().Format(time.RFC3339))
 	return w.ClientStream.SendMsg(m)
 }
 

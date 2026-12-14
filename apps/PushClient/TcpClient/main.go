@@ -4,15 +4,16 @@ import (
 	"io"
 	"log"
 	"net"
+	"os"
 	"time"
 )
 
-func main(){
+func main() {
 
-//用于重连
+	//用于重连
 Reconnection:
 
-	host := "192.168.0.9:1243"
+	host := envOr("PUSH_TCP_ADDR", "192.168.0.9:1243")
 	hawkServer, err := net.ResolveTCPAddr("tcp", host)
 	if err != nil {
 		log.Printf("hawk server [%s] resolve error: [%s]", host, err.Error())
@@ -34,16 +35,16 @@ Reconnection:
 		Connection: connection,
 		HawkServer: hawkServer,
 		StopChan:   make(chan struct{}),
-		CmdChan: make(chan string),
+		CmdChan:    make(chan string),
 	}
 
 	//启动接收
-	go func(conn *TcpClient){
-		for{
+	go func(conn *TcpClient) {
+		for {
 			recv := make([]byte, 1024)
 			for {
 				n, err := conn.Connection.Read(recv)
-				if err != nil{
+				if err != nil {
 					if err == io.EOF {
 						log.Println(conn.Addr(), " 断开了连接!")
 						conn.Close()
@@ -78,9 +79,9 @@ Reconnection:
 
 	// 交互测试
 	go func() {
-		time.Sleep(1*time.Second)
+		time.Sleep(1 * time.Second)
 		// 发送认证
-		_,err = client.Send([]byte(`
+		_, err = client.Send([]byte(`
 {
 	"cmd":"Auth",
 	"data":{
@@ -92,7 +93,7 @@ Reconnection:
 
 	for {
 		select {
-		case a := <- RConn:
+		case a := <-RConn:
 			log.Println("global.RConn = ", a)
 			goto Reconnection
 		case <-client.StopChan:
@@ -110,9 +111,9 @@ type TcpClient struct {
 	Connection *net.TCPConn
 	HawkServer *net.TCPAddr
 	StopChan   chan struct{}
-	CmdChan chan string
-	Token string
-	RConn chan struct{}
+	CmdChan    chan string
+	Token      string
+	RConn      chan struct{}
 }
 
 func (c *TcpClient) Send(b []byte) (int, error) {
@@ -127,12 +128,12 @@ func (c *TcpClient) Addr() string {
 	return c.Connection.RemoteAddr().String()
 }
 
-func (c *TcpClient) Close(){
+func (c *TcpClient) Close() {
 	_ = c.Connection.Close()
 	RConn <- true
 }
 
-func (c *TcpClient) Stop(){
+func (c *TcpClient) Stop() {
 	c.StopChan <- struct{}{}
 }
 
@@ -168,12 +169,12 @@ Reconnection:
 	c.RConn = make(chan struct{})
 
 	//启动接收
-	go func(conn *TcpClient){
-		for{
+	go func(conn *TcpClient) {
+		for {
 			recv := make([]byte, 1024)
 			for {
 				n, err := conn.Connection.Read(recv)
-				if err != nil{
+				if err != nil {
 					if err == io.EOF {
 						log.Println(conn.Addr(), " 断开了连接!")
 						conn.Close()
@@ -190,7 +191,7 @@ Reconnection:
 
 	for {
 		select {
-		case a := <- RConn:
+		case a := <-RConn:
 			log.Println("global.RConn = ", a)
 			goto Reconnection
 		case <-c.StopChan:
@@ -198,4 +199,11 @@ Reconnection:
 
 		}
 	}
+}
+
+func envOr(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
 }

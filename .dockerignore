@@ -1,0 +1,45 @@
+# ---------------------------------------------------------------------------
+# extras 仓库根构建上下文
+#
+# 所有镜像的构建上下文都是仓库根目录，例如：
+#   docker build -f apps/BlockWord/Dockerfile -t extras/blockword:0.4.19 .
+#
+# 这里只排除与编译无关的内容；common/、apps/、各 configs/、ttf/ 必须保留。
+# ---------------------------------------------------------------------------
+
+# 版本控制 / 编辑器
+.git
+.gitignore
+.github
+.gitlab-ci.yml
+.idea
+.vscode
+.DS_Store
+
+# 文档 / 协议 / 辅助脚本（不参与构建）
+_docs
+api
+script
+LICENSE
+README.md
+
+# 旧的构建脚本与部署文件（镜像内不需要）
+build
+deploy
+
+# 本地产物
+node_modules
+dist
+vendor
+
+# 二进制 / 日志 / 数据库等生成物
+*.exe
+*.exe~
+*.log
+*.http
+*.dat
+*.db
+logs
+**/logs
+**/*.log
+**/*.exe

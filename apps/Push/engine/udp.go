@@ -31,7 +31,7 @@ func StartUdpServer(){
 			logger.Error(err)
 			return
 		}
-		logger.Info("Local: <%s> \n", model.UDPListener.LocalAddr().String())
+		logger.Infof("Local: <%s> \n", model.UDPListener.LocalAddr().String())
 
 		// 读取数据
 		data := make([]byte, 10240)
@@ -45,10 +45,10 @@ func StartUdpServer(){
 
 			n, remoteAddr, err := model.UDPListener.ReadFromUDP(data)
 			if err != nil {
-				logger.Error("error during read: %s", err)
+				logger.Errorf("error during read: %s", err)
 			}
 
-			logger.Info("<%s> %s\n", remoteAddr, data[:n])
+			logger.Infof("<%s> %s\n", remoteAddr, data[:n])
 			//_, err = UDPListener.WriteToUDP([]byte("world"), remoteAddr)
 			//if err != nil {
 			//	log.Printf(err.Error())

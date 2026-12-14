@@ -4,8 +4,9 @@ import (
 	"context"
 	"log"
 	"os/exec"
-	"syscall"
 	"time"
+
+	"github.com/mangenotwork/extras/common/sysutil"
 )
 
 func Cmd(timeOut time.Duration, cmdName string, arg ...string) (bool, error) {
@@ -38,7 +39,7 @@ func Cmd(timeOut time.Duration, cmdName string, arg ...string) (bool, error) {
 	}
 
 	log.Println(cmd.Process.Pid)
-	err = syscall.Kill(cmd.Process.Pid, syscall.SIGKILL)
+	err = sysutil.KillProcess(cmd.Process.Pid)
 	log.Println("kill err = ", err)
 	return true, nil
 }
@@ -105,7 +106,7 @@ func (syscmd *SysCmd) Run(arg ...string) {
 func (syscmd *SysCmd) Kill() error {
 	close(syscmd.OutString)
 	close(syscmd.End)
-	return syscall.Kill(syscmd.Pid, syscall.SIGKILL)
+	return sysutil.KillProcess(syscmd.Pid)
 }
 
 func (syscmd *SysCmd) ListenerOut() {

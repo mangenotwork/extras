@@ -31,7 +31,7 @@ func StartUdp(){
 			logger.Error(err)
 			return
 		}
-		logger.Info("Local: <%s> \n", udpListener.LocalAddr().String())
+		logger.Infof("Local: <%s> \n", udpListener.LocalAddr().String())
 
 		// 读取数据
 		data := make([]byte, 1024*20)
@@ -39,7 +39,7 @@ func StartUdp(){
 
 			n, remoteAddr, err := udpListener.ReadFromUDP(data)
 			if err != nil {
-				logger.Error("error during read: %s", err)
+				logger.Errorf("error during read: %s", err)
 			}
 
 			if n > 0 && n < 1024*20 {

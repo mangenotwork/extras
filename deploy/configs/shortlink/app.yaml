@@ -1,0 +1,25 @@
+# ShortLink —— compose 网络内的配置
+app:
+  name: shortlink
+  runType: docker
+
+httpServer:
+  open: true
+  prod: 12333
+
+grpcServer:
+  open: true
+  prod: 12334
+  log: true
+
+redis:
+  host: redis
+  port: 6379
+  db: 3
+  password:
+  maxidle: 50
+  maxactive: 10000
+
+logCentre:
+  host: logcentre
+  prod: 22223

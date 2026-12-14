@@ -5,6 +5,7 @@ import (
 	"github.com/mangenotwork/extras/common/logger"
 	"github.com/mangenotwork/extras/common/utils"
 	gt "github.com/mangenotwork/gathertool"
+	"os"
 	"time"
 )
 
@@ -13,15 +14,15 @@ import (
 
 */
 
-func main(){
+func main() {
 	client := gt.NewTcpClient()
-	client.Run("192.168.0.9:29123", w, f)
+	client.Run(envOr("IM_TCP_ADDR", "192.168.0.9:29123"), w, f)
 }
 
-func f(client *gt.TcpClient){
+func f(client *gt.TcpClient) {
 	go func() {
 		// 发送登录请求
-		_,err := client.Send([]byte(`{
+		_, err := client.Send([]byte(`{
 			"cmd":"Login",
 			"data":{
 				"account":"a11",
@@ -50,14 +51,14 @@ func w(client *gt.TcpClient, data []byte) {
 		// 发起心跳
 		go func() {
 			for {
-					_,err := client.Send([]byte(`{
+				_, err := client.Send([]byte(`{
 						"cmd":"HeartBeat",
-						"data":"`+ utils.Any2String(cmdData.Data)+`"}`))
-					if err != nil {
-						client.RConn <- struct{}{}
-						return
-					}
-					time.Sleep(2 * time.Second)
+						"data":"` + utils.Any2String(cmdData.Data) + `"}`))
+				if err != nil {
+					client.RConn <- struct{}{}
+					return
+				}
+				time.Sleep(2 * time.Second)
 
 			}
 		}()
@@ -66,9 +67,16 @@ func w(client *gt.TcpClient, data []byte) {
 }
 
 type CmdData struct {
-	Cmd string `json:"cmd"`
-	Data interface{} `json:"data"`  // obj
-	Msg string `json:"msg"`
-	Code int `json:"code"`
-	Token string `json:"token"`
+	Cmd   string      `json:"cmd"`
+	Data  interface{} `json:"data"` // obj
+	Msg   string      `json:"msg"`
+	Code  int         `json:"code"`
+	Token string      `json:"token"`
+}
+
+func envOr(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
 }

@@ -1,40 +1,23 @@
-#! /bin/bash
+#! /usr/bin/env bash
+# ---------------------------------------------------------------------------
+# blockword 镜像构建（Dockerfile 在 apps/BlockWord/Dockerfile，构建上下文=仓库根）
+#
+# 旧脚本的问题：在 app 目录里 go mod vendor + go build 生成二进制再 COPY，
+# 还硬编码了 registry 账号密码。新脚本只调用 Dockerfile（多阶段构建在容器内编译），
+# 不产生本地产物、不依赖 vendor、不包含任何凭据。
+#
+# 用法：
+#   ./build/blockword_build.sh              # 默认 TAG=0.4.19
+#   ./build/blockword_build.sh 0.5.0        # 指定 TAG
+#   REGISTRY_PREFIX=registry.example.com/team/ ./build/blockword_build.sh
+# ---------------------------------------------------------------------------
+set -euo pipefail
 
-cd ../apps/BlockWord/
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TAG="${1:-${TAG:-0.4.19}}"
+PREFIX="${REGISTRY_PREFIX:-}"
+IMAGE="${PREFIX}extras/blockword:${TAG}"
 
-# app name
-AppName=blockword
-
-# app version
-VERSION=0.0.1
-
-# ImageURL
-ImageURL=ccr.ccs.tencentyun.com/mange/
-
-# go mod
-rm -rf vendor
-go mod vendor
-
-
-#builder app
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "-w -s" -o $AppName main.go
-
-# docker build
-docker build --rm -t $AppName:latest .
-
-# docker push
-docker login ccr.ccs.tencentyun.com --username=100015308690 --password=Lm_123456
-docker tag $AppName:latest $ImageURL$AppName:$VERSION
-docker push $ImageURL$AppName:$VERSION
-
-
-# rm tmp file
-if [ $? -eq 0 ];then
-  # rm tmp file
-  docker rmi $AppName:latest
-  rm -rf $AppName
-  rm -rf vendor
-  echo "publish:success"
-else
-  echo "publish:failure"
-fi
+cd "$ROOT"
+docker build -f apps/BlockWord/Dockerfile -t "$IMAGE" .
+echo "built: $IMAGE"

@@ -11,11 +11,11 @@ import (
 /*
 	测试 WS 的 client
 
- */
+*/
 
-func main(){
+func main() {
 	// 请求  192.168.0.9:29127/login
-	caseUrl := "http://192.168.0.9:29127/login"
+	caseUrl := envOr("IM_LOGIN_URL", "http://192.168.0.9:29127/login")
 	ctx, _ := gt.PostJson(caseUrl, `{"account":"a11","password":"123456"}`)
 	rse := ctx.Json
 	logger.Debug(rse)
@@ -23,27 +23,27 @@ func main(){
 	logger.Debug(token)
 
 	// 连接ws
-	host := "ws://192.168.0.9:29121"
-	path := "/ws?token="+token+"&device=1&source=1"
+	host := envOr("IM_WS_URL", "ws://192.168.0.9:29121")
+	path := "/ws?token=" + token + "&device=1&source=1"
 	wsc, err := gt.WsClient(host, path, false)
 	if err != nil {
 		log.Println("连接失败 : ", err)
 		os.Exit(0)
 	}
 
-	go func(){
+	go func() {
 		for {
-			time.Sleep(2*time.Second)
+			time.Sleep(2 * time.Second)
 			logger.Debug("send...")
 			err = wsc.Send([]byte(`{
 				"cmd":"HeartBeat",
-				"data":"`+ token  +`"}`))
+				"data":"` + token + `"}`))
 			log.Println(err)
 		}
 	}()
 
 	for {
-		data := make([]byte,1024)
+		data := make([]byte, 1024)
 		err = wsc.Read(data)
 		log.Println(err)
 		log.Println("data = ", string(data))
@@ -51,4 +51,11 @@ func main(){
 		log.Println(err)
 	}
 
+}
+
+func envOr(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
 }

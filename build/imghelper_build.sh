@@ -1,39 +1,22 @@
-#! /bin/bash
+#! /usr/bin/env bash
+# ---------------------------------------------------------------------------
+# imghelper 镜像构建（Dockerfile 在 apps/ImgHelper/Dockerfile，构建上下文=仓库根）
+#
+# 旧脚本在 app 目录 go mod vendor + go build 并硬编码 registry 凭据，已全部移除。
+# 字体（apps/ImgHelper/ttf）由 Dockerfile 直接 COPY 进镜像。
+#
+# 用法：
+#   ./build/imghelper_build.sh              # 默认 TAG=0.4.19
+#   ./build/imghelper_build.sh 0.5.0
+#   REGISTRY_PREFIX=registry.example.com/team/ ./build/imghelper_build.sh
+# ---------------------------------------------------------------------------
+set -euo pipefail
 
-cd ../apps/ImgHelper/
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TAG="${1:-${TAG:-0.4.19}}"
+PREFIX="${REGISTRY_PREFIX:-}"
+IMAGE="${PREFIX}extras/imghelper:${TAG}"
 
-AppName=imghelper
-
-# app version
-VERSION=0.0.2
-
-# ImageURL
-ImageURL=ccr.ccs.tencentyun.com/mange/
-
-# go mod
-rm -rf vendor
-go mod vendor
-
-
-#builder app
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "-w -s" -o $AppName main.go
-
-# docker build
-docker build --rm -t $AppName:latest .
-
-# docker push
-docker login ccr.ccs.tencentyun.com --username=100015308690 --password=Lm_123456
-docker tag $AppName:latest $ImageURL$AppName:$VERSION
-docker push $ImageURL$AppName:$VERSION
-
-
-# rm tmp file
-if [ $? -eq 0 ];then
-  # rm tmp file
-  docker rmi $AppName:latest
-  rm -rf $AppName
-  rm -rf vendor
-  echo "publish:success"
-else
-  echo "publish:failure"
-fi
+cd "$ROOT"
+docker build -f apps/ImgHelper/Dockerfile -t "$IMAGE" .
+echo "built: $IMAGE"

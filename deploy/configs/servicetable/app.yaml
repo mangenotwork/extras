@@ -1,0 +1,24 @@
+# ServiceTable —— compose 网络内的配置
+# 单机模式：cluster.open=false。若要多节点 raft，请把 open 改 true 并填写
+# myAddr / initCluster（节点间通信端口，容器内需额外 EXPOSE，本仓库 compose 未开启）。
+app:
+  name: ServiceTable
+  runType: docker
+
+httpServer:
+  open: true
+  prod: 1281
+
+grpcServer:
+  open: true
+  prod: 1282
+  log: true
+
+cluster:
+  open: false
+  myAddr: "servicetable:1281"
+  initCluster: "servicetable:1281"
+
+logCentre:
+  host: logcentre
+  prod: 22223

@@ -176,6 +176,13 @@ func Panic(args ...interface{}){
 	panic(args)
 }
 
+// Panicf 格式化输出 Panic 级别日志并 panic
+func Panicf(format string, args ...interface{}) {
+	msg := fmt.Sprintf(format, args...)
+	std.Log(5, msg, 2)
+	panic(msg)
+}
+
 func (l *logger) Http(log string) {
 	if l.outService {
 		var out bytes.Buffer

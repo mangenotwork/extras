@@ -36,7 +36,6 @@ func newRedisClient() *redis.Pool {
 	_, err := rc.Do("PING")
 	if err != nil {
 		panic(fmt.Sprintf("[RDS] redis 初始化失败 %v", err))
-		return nil
 	}
 	return p
 }

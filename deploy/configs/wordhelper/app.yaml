@@ -1,0 +1,18 @@
+# WordHelper —— compose 网络内的配置
+# OCR 使用 tesseract 的 chi_sim 语言包，文档转换使用 LibreOffice（镜像内已安装）。
+app:
+  name: WordHelper
+  runType: docker
+
+httpServer:
+  open: true
+  prod: 11251
+
+grpcServer:
+  open: true
+  prod: 11252
+  log: true
+
+logCentre:
+  host: logcentre
+  prod: 22223

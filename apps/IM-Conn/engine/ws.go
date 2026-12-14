@@ -57,7 +57,7 @@ func Ws(w http.ResponseWriter, r *http.Request) {
 	source := httpser.GetUrlArg(r, "source")
 	conn, err := upGrader.Upgrade(w, r, nil)
 	if err != nil {
-		logger.Error("websocket upgrade error:%v", err)
+		logger.Errorf("websocket upgrade error:%v", err)
 		return
 	}
 

@@ -1,3 +1,5 @@
+//go:build cgo
+
 /*
 
 宿主机 需要安装  tesseract

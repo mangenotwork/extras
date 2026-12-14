@@ -94,6 +94,37 @@ ___
 #### 报表服务
 > 报表服务
 
+## 测试
+
+全部 21 个可执行程序与公共库都有单元测试，运行不依赖 Redis / MySQL / MinIO / NSQ / MongoDB / etcd
+等外部服务（必须依赖它们的集成路径在测试中显式 `t.Skip`，或用进程内假实现替代）：
+
+- `common`：utils、conf、logger、jwt、boltdb、httpser、command、grpc、conn、sysutil、rediscmd
+- 20 个 app 模块 + `apps/ServiceTableClient`（无 go.mod，用 GOPATH 模式跑）
+
+```bash
+./script/test_all.sh                 # Linux / macOS / WSL
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File script\test_all.ps1
+```
+
+## Docker 部署
+
+每个程序都有独立的多阶段 Dockerfile（`apps/<App>/Dockerfile`），构建上下文必须是仓库根：
+
+- 纯 Go 服务 → `scratch` 静态镜像（仅二进制 + CA 证书 + zoneinfo + configs），非 root（UID 65532），镜像约 6~24MB
+- WordHelper → `debian:bookworm-slim`（cgo + tesseract 中文语言包 + LibreOffice 无界面组件），镜像最大
+- LogCentre / ServiceTable → `alpine:3.20`（需要写 `logs/`、`data.db`、`log.data`）
+
+```bash
+./deploy/build.sh 0.4.19                                  # 构建全部 21 个镜像
+docker compose -f deploy/docker-compose.yml up -d         # 一键编排 13 个服务 + 基础设施
+```
+
+构建、运行、配置挂载、compose、已知限制详见 [deploy/README.md](deploy/README.md)。
+
 ## LICENSE : MIT License
 
 

@@ -1,0 +1,26 @@
+# BlockWord —— compose 网络内的配置（镜像内自带同一路径的默认配置，运行时可挂载覆盖）
+# 字段与 common/conf/conf.go 的 yaml tag 一一对应。
+app:
+  name: BlockWord
+  runType: docker
+
+httpServer:
+  open: true
+  prod: 11231
+
+grpcServer:
+  open: true
+  prod: 11232
+  log: true
+
+redis:
+  host: redis
+  port: 6379
+  db: 4
+  password:
+  maxidle: 50
+  maxactive: 10000
+
+logCentre:
+  host: logcentre
+  prod: 22223

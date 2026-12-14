@@ -81,11 +81,11 @@ func (etcdCil *EtcdCli) Register(key, value string) error {
 		for {
 			getResp, err := etcdCil.cli.Get(context.Background(), key)
 			if err != nil {
-				logger.Error("[ETCD] Register err : %s", err)
+				logger.Errorf("[ETCD] Register err : %s", err)
 			} else if getResp.Count == 0 {
 				err = etcdCil.withAlive(key, value)
 				if err != nil {
-					logger.Error("[ETCD] keep alive err :%s", err)
+					logger.Errorf("[ETCD] keep alive err :%s", err)
 				}
 			}
 			<-ticker.C
@@ -102,13 +102,13 @@ func (etcdCil *EtcdCli) withAlive(key, value string) error {
 	}
 	_, err = etcdCil.cli.Put(context.Background(), key, value, clientv3.WithLease(leaseResp.ID))
 	if err != nil {
-		logger.Error("[ETCD] put etcd error:%s", err)
+		logger.Errorf("[ETCD] put etcd error:%s", err)
 		return err
 	}
 
 	ch, err := etcdCil.cli.KeepAlive(context.Background(), leaseResp.ID)
 	if err != nil {
-		logger.Error("[ETCD] keep alive error:%s", err)
+		logger.Errorf("[ETCD] keep alive error:%s", err)
 		return err
 	}
 
@@ -184,7 +184,7 @@ func (etcdCil *EtcdCli) GetMinKeyCallBack(key string) error {
 		vInt := byte2int(v)+1
 		_, err = etcdCil.cli.Put(context.Background(),key, fmt.Sprintf("%d",vInt), clientv3.WithPrevKV())
 		if err != nil {
-			logger.Error("[ETCD] put etcd error:%s", err)
+			logger.Errorf("[ETCD] put etcd error:%s", err)
 			return err
 		}
 	}

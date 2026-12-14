@@ -1,0 +1,21 @@
+# ImgHelper —— compose 网络内的配置
+# ttf 是相对工作目录 /app 的路径（代码用 os.Getwd() + conf.Arg.TTF 拼绝对路径），
+# 镜像把字体放在 /app/ttf，因此这里写 /ttf/Alibaba-PuHuiTi-Heavy.ttf。
+app:
+  name: imghelper
+  runType: docker
+
+httpServer:
+  open: true
+  prod: 12361
+
+grpcServer:
+  open: true
+  prod: 12362
+  log: true
+
+ttf: /ttf/Alibaba-PuHuiTi-Heavy.ttf
+
+logCentre:
+  host: logcentre
+  prod: 22223

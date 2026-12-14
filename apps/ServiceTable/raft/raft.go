@@ -133,10 +133,10 @@ func read() {
 		data := make([]byte, 1024)
 		n, remoteAddr, err := rafter.Conn.ReadFromUDP(data)
 		if err != nil {
-			logger.Error("error during read: %s", err)
+			logger.Errorf("error during read: %s", err)
 			continue
 		}
-		logger.Info("receive %s from <%s>  leader = %s \n", data[:n], remoteAddr, rafter.leader)
+		logger.Infof("receive %s from <%s>  leader = %s \n", data[:n], remoteAddr, rafter.leader)
 		cmd := string(data[:n])
 
 		// 收到拉票的消息

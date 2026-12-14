@@ -23,7 +23,7 @@ func StartRPC(){
 
 		proto.RegisterIMUserRPCServer(g.Server, &handler.GRPCService{})
 		g.Run()
-		logger.Info("[RPC] Listening and serving TCP on %d", g.Port)
+		logger.Infof("[RPC] Listening and serving TCP on %d", g.Port)
 
 	}()
 }

@@ -1,0 +1,13 @@
+# ProxyHelper —— compose 网络内的配置
+# 注意：service.SockerRun() 里端口是写死的 :8111，本文件的 prod 仅用于对齐 EXPOSE。
+app:
+  name: ProxyHelper
+  runType: docker
+
+httpServer:
+  open: true
+  prod: 8111
+
+logCentre:
+  host: logcentre
+  prod: 22223

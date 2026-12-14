@@ -1,0 +1,48 @@
+# Push —— compose 网络内的配置
+# mqType=nsq：
+#   nsq.producer = nsqd:4150        （gnsq.NewProducer 直连 nsqd）
+#   nsq.consumer = nsqlookupd:4161  （gnsq.ConnectToNSQLookupd 连 lookupd HTTP）
+# mongo.host 是 "主机:端口"（common/conn 拼 mongodb://user:password@host）。
+app:
+  name: Push
+  runType: docker
+
+httpServer:
+  open: true
+  prod: 1241
+
+grpcServer:
+  open: false
+  prod: 1242
+  log: true
+
+tcpServer:
+  open: true
+  prod: 1243
+
+udpServer:
+  open: true
+  prod: 1244
+
+redis:
+  host: redis
+  port: 6379
+  db: 4
+  password:
+  maxidle: 50
+  maxactive: 10000
+
+mqType: nsq
+
+nsq:
+  producer: nsqd:4150
+  consumer: nsqlookupd:4161
+
+mongo:
+  host: mongo:27017
+  user: root
+  password: root123
+
+logCentre:
+  host: logcentre
+  prod: 22223
